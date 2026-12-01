@@ -104,10 +104,14 @@ int main(int argc, char **argv)
     ref_compare = dlsym(RTLD_NEXT, "memcmp");
     CHECK(ref_copy && ref_move && ref_fill && ref_compare);
     const void *oracles[] = {(void *)ref_copy, (void *)ref_move, (void *)ref_fill, (void *)ref_compare};
+    Dl_info provider_info;
+    CHECK(dladdr((void *)str_memcpy, &provider_info));
     for (size_t i = 0; i < sizeof oracles / sizeof *oracles; ++i)
     {
         Dl_info info;
-        CHECK(dladdr(oracles[i], &info) && strstr(info.dli_fname, "libc.so.6"));
+        /* The oracle must come from outside the executable's static provider.
+         * The libc image may be glibc's libc.so.6 or musl's dynamic loader. */
+        CHECK(dladdr(oracles[i], &info) && info.dli_fbase != provider_info.dli_fbase);
     }
     const struct str_table *saved = str_current();
     str_select(&config->table);
